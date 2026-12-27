@@ -109,8 +109,10 @@ $("form").onsubmit = async (ev) => {
 $("cek").onclick = cek;
 
 $("unduh").onclick = async () => {
+  const email = prompt("Masukkan email yang dipakai saat membeli:");
+  if (!email) return;
   try {
-    const d = await panggil({ action: "download", token });
+    const d = await panggil({ action: "download", token, email });
     location.href = d.url;
   } catch (e) {
     $("pesan").textContent = e.message;
