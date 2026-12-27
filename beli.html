@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Beli ZQ PRO Audio Mixer</title>
+<style>
+  body{margin:0;background:#0b0b0b;color:#eee;font:16px/1.5 system-ui,sans-serif}
+  main{max-width:420px;margin:0 auto;padding:32px 16px}
+  h1{margin:0;font-size:26px}
+  .sub{color:#999;margin:0 0 20px}
+  .card{background:#161616;border:1px solid #2a2a2a;border-radius:14px;padding:20px}
+  #harga{font-size:36px;font-weight:800;color:#ff8a00}
+  #coret{color:#777;text-decoration:line-through;margin-left:8px}
+  input,button,.btn{box-sizing:border-box;width:100%;padding:13px;margin-top:12px;border-radius:10px;font:inherit}
+  input{background:#0b0b0b;color:#eee;border:1px solid #333}
+  button,.btn{display:block;text-align:center;text-decoration:none;border:0;background:#ff8a00;color:#111;font-weight:700;cursor:pointer}
+  button.lain{background:#2a2a2a;color:#eee}
+  button:disabled{opacity:.5}
+  #pesan{color:#ffb454;min-height:24px}
+  small{color:#888;display:block;margin-top:16px}
+  [hidden]{display:none!important}
+</style>
+</head>
+<body>
+<main>
+  <h1>ZQ PRO Audio Mixer</h1>
+  <p class="sub">ZQ Audio Labs &middot; Android 8.0 ke atas &middot; sekali bayar</p>
+
+  <div class="card">
+    <span id="harga">...</span><span id="coret" hidden>Rp50.000</span>
+
+    <form id="form">
+      <input id="nama" placeholder="Nama" required maxlength="60">
+      <input id="email" type="email" placeholder="Email" required maxlength="120">
+      <button id="beli">Beli sekarang</button>
+    </form>
+
+    <div id="pesanan" hidden>
+      <a id="bayar" class="btn" target="_blank" rel="noopener">Bayar sekarang</a>
+      <button id="cek" class="lain" type="button">Saya sudah bayar, cek status</button>
+      <button id="unduh" type="button" hidden>Unduh APK</button>
+      <button id="baru" class="lain" type="button">Buat pesanan baru</button>
+      <small>Simpan alamat halaman ini (bookmark) untuk mengunduh ulang. Jangan dibagikan.</small>
+    </div>
+
+    <p id="pesan"></p>
+    <small>Lisensi untuk pemakaian pribadi, dilarang disebarkan. Bantuan: ZQaudiolabs@gmail.com</small>
+  </div>
+</main>
+
+<script>
+const API = "https://cfmwlsmhvlxsjpchtlkz.supabase.co/functions/v1/store";
+const $ = (id) => document.getElementById(id);
+let token = new URLSearchParams(location.search).get("order");
+let timer;
+
+const simpan = (v) => { try { v ? localStorage.setItem("zqOrder", v) : localStorage.removeItem("zqOrder"); } catch (e) {} };
+try { token = token || localStorage.getItem("zqOrder"); } catch (e) {}
+
+async function panggil(body) {
+  const r = await fetch(API, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  const d = await r.json();
+  if (!r.ok) throw new Error(d.error || "Terjadi kesalahan");
+  return d;
+}
+
+async function cek() {
+  try {
+    const d = await panggil({ action: "status", token });
+    const lunas = d.status === "paid";
+    $("form").hidden = true;
+    $("pesanan").hidden = false;
+    $("unduh").hidden = !lunas;
+    $("bayar").hidden = lunas;
+    $("cek").hidden = lunas;
+    $("baru").hidden = lunas;
+    if (d.link) $("bayar").href = d.link;
+    $("pesan").textContent = lunas ? "Pembayaran diterima. Terima kasih!" : "Menunggu pembayaran.";
+    if (lunas) clearInterval(timer);
+  } catch (e) {
+    $("pesan").textContent = e.message;
+  }
+}
+
+function pantau() {
+  history.replaceState(null, "", "?order=" + token);
+  clearInterval(timer);
+  timer = setInterval(cek, 15000);
+  cek();
+}
+
+$("form").onsubmit = async (ev) => {
+  ev.preventDefault();
+  $("beli").disabled = true;
+  $("pesan").textContent = "Membuat tagihan...";
+  try {
+    const d = await panggil({ action: "create", name: $("nama").value, email: $("email").value });
+    token = d.token;
+    simpan(token);
+    $("bayar").href = d.link;
+    pantau();
+  } catch (e) {
+    $("pesan").textContent = e.message;
+  }
+  $("beli").disabled = false;
+};
+
+$("cek").onclick = cek;
+
+$("unduh").onclick = async () => {
+  try {
+    const d = await panggil({ action: "download", token });
+    location.href = d.url;
+  } catch (e) {
+    $("pesan").textContent = e.message;
+  }
+};
+
+$("baru").onclick = () => {
+  if (!confirm("Kalau sudah bayar, jangan buat pesanan baru. Lanjutkan?")) return;
+  clearInterval(timer);
+  token = null;
+  simpan(null);
+  history.replaceState(null, "", location.pathname);
+  $("pesanan").hidden = true;
+  $("form").hidden = false;
+  $("pesan").textContent = "";
+};
+
+fetch(API).then((r) => r.json()).then((d) => {
+  $("harga").textContent = "Rp" + d.harga.toLocaleString("id-ID");
+  $("coret").hidden = !d.promo;
+}).catch(() => { $("pesan").textContent = "Server belum bisa dihubungi."; });
+
+if (token) pantau();
+</script>
+</body>
+</html>
