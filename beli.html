@@ -28,13 +28,12 @@
   <p class="sub">ZQ Audio Labs &middot; Android 8.0 ke atas &middot; sekali bayar</p>
 
   <div class="card">
-    <span id="harga">...</span><span id="coret" hidden>Rp50.000</span>
+    <span id="harga">Rp32.000</span><span id="coret">Rp50.000</span>
 
-    <form id="form">
-      <input id="nama" placeholder="Nama" required maxlength="60">
-      <input id="email" type="email" placeholder="Email" required maxlength="120">
-      <button id="beli">Beli sekarang</button>
-    </form>
+    <div id="form">
+      <a class="btn" href="https://zq-audio-labs.myr.id/pl/zq-pro-audio-mixer">Beli lewat Mayar</a>
+      <small>Sudah pernah membeli? Buka alamat pesanan yang Anda bookmark, atau hubungi ZQaudiolabs@gmail.com sebelum membayar lagi.</small>
+    </div>
 
     <div id="pesanan" hidden>
       <a id="bayar" class="btn" target="_blank" rel="noopener">Bayar sekarang</a>
@@ -86,25 +85,10 @@ async function cek() {
 function pantau() {
   history.replaceState(null, "", "?order=" + token);
   clearInterval(timer);
-  timer = setInterval(cek, 15000);
+  let sisa = 40; // 40 x 15 detik = 10 menit
+  timer = setInterval(() => { if (--sisa <= 0) clearInterval(timer); cek(); }, 15000);
   cek();
 }
-
-$("form").onsubmit = async (ev) => {
-  ev.preventDefault();
-  $("beli").disabled = true;
-  $("pesan").textContent = "Membuat tagihan...";
-  try {
-    const d = await panggil({ action: "create", name: $("nama").value, email: $("email").value });
-    token = d.token;
-    simpan(token);
-    $("bayar").href = d.link;
-    pantau();
-  } catch (e) {
-    $("pesan").textContent = e.message;
-  }
-  $("beli").disabled = false;
-};
 
 $("cek").onclick = cek;
 
@@ -122,18 +106,9 @@ $("unduh").onclick = async () => {
 $("baru").onclick = () => {
   if (!confirm("Kalau sudah bayar, jangan buat pesanan baru. Lanjutkan?")) return;
   clearInterval(timer);
-  token = null;
   simpan(null);
-  history.replaceState(null, "", location.pathname);
-  $("pesanan").hidden = true;
-  $("form").hidden = false;
-  $("pesan").textContent = "";
+  location.href = "https://zq-audio-labs.myr.id/pl/zq-pro-audio-mixer";
 };
-
-fetch(API).then((r) => r.json()).then((d) => {
-  $("harga").textContent = "Rp" + d.harga.toLocaleString("id-ID");
-  $("coret").hidden = !d.promo;
-}).catch(() => { $("pesan").textContent = "Server belum bisa dihubungi."; });
 
 if (token) pantau();
 </script>
